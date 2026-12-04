@@ -2,14 +2,12 @@ const express = require('express');
 const cors = require('cors');
 const morgan = require('morgan');
 const dotenv = require('dotenv');
+const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 
 // Load environment variables
 dotenv.config();
-
-// Connect to MongoDB
-connectDB();
 
 const app = express();
 
@@ -26,6 +24,8 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
     message: 'Mini CRM API is operating smoothly',
+    dbConfigured: Boolean(process.env.MONGODB_URI),
+    dbReadyState: mongoose.connection.readyState,
     timestamp: new Date().toISOString(),
   });
 });
@@ -58,10 +58,16 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 5000;
 
 if (require.main === module || process.env.NODE_ENV !== 'production') {
-  app.listen(PORT, () => {
-    console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-  });
+  connectDB()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to connect to MongoDB on startup:', err.message);
+      process.exit(1);
+    });
 }
 
 module.exports = app;
-
